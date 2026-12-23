@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Electrify AI Manager Video</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#071b35;width:100%;height:100%;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif}
+#stage{width:1080px;height:1920px;display:block}
+#controls{position:fixed;bottom:12px;display:flex;gap:8px;align-items:center;color:white}
+button{padding:8px 14px;border:0;border-radius:6px;background:#168bff;color:#fff;font-weight:bold}
+.render #controls{display:none}.render body{display:block}
+</style>
+</head>
+<body>
+<svg id="stage" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"></svg>
+<div id="controls"><button id="play">Pause</button><span id="clock">0.0s</span></div>
+<script>
+/* Gemini may safely edit VIDEO content, colors, scenes and DURATION. Keep seek/renderAudio hooks. */
+const VIDEO={
+ colors:{bg:"#071b35",text:"#ffffff",accent:"#168bff",soft:"#8fd8ff"},
+ brand:"Your Brand",
+ scenes:[{"headline":["Make your","business stand out"],"caption":["Reach more customers","with a smarter approach."],"art":"power"},{"headline":["Show them","what you offer"],"caption":["Clear messages. Strong visuals.","Content made for your brand."],"art":"network"},{"headline":["Save time","every day"],"caption":["Let automation handle","the routine work."],"art":"clock"},{"headline":["Grow with","Electrify"],"caption":["Create. Connect. Grow.","Get started today."],"art":"growth"}]
+};
+const DURATION=10,LEN=DURATION/VIDEO.scenes.length,C=VIDEO.colors;
+const stage=document.getElementById("stage"),clamp=x=>Math.max(0,Math.min(1,x));
+const ease=x=>1-Math.pow(1-clamp(x),3);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+function txt(s,x,y,size,color,opacity=1){return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" font-weight="700" fill="'+color+'" opacity="'+opacity+'" text-anchor="middle">'+esc(s)+'</text>'}
+function circle(x,y,r,fill,extra=""){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" '+extra+'/>'}
+function line(x1,y1,x2,y2,color,w){return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+color+'" stroke-width="'+w+'" stroke-linecap="round"/>'}
+function artwork(kind,t){
+ let s="";
+ if(kind==="network"){
+  for(let i=0;i<8;i++){let a=i*Math.PI/4+t*.2,x=540+Math.cos(a)*300,y=990+Math.sin(a)*280;s+=line(540,990,x,y,C.soft,9)+circle(x,y,38,C.text)+circle(540+(x-540)*((t*.8+i/8)%1),990+(y-990)*((t*.8+i/8)%1),13,C.accent)}
+  return s+circle(540,990,90,C.accent);
+ }
+ if(kind==="clock"){
+  s=circle(540,990,260,C.text);for(let i=0;i<12;i++){let a=i*Math.PI/6;s+=line(540+Math.cos(a)*210,990+Math.sin(a)*210,540+Math.cos(a)*235,990+Math.sin(a)*235,C.bg,10)}
+  return s+line(540,990,540+Math.sin(t*4)*180,990-Math.cos(t*4)*180,C.bg,24)+circle(540,990,24,C.accent);
+ }
+ if(kind==="growth"){
+  [150,240,340,470].forEach((h,i)=>{let v=h*ease((t-i*.12)/.8);s+='<rect x="'+(190+i*180)+'" y="'+(1300-v)+'" width="130" height="'+v+'" rx="18" fill="'+(i===3?C.accent:C.soft)+'"/>'});return s+line(230,1000,830,700,C.text,18);
+ }
+ for(let i=0;i<4;i++){let p=(t*.45+i/4)%1;s+=circle(540,990,100+p*240,"none",'stroke="'+C.soft+'" stroke-width="9" opacity="'+(1-p)+'"')}
+ return s+circle(540,990,155*ease(t/1),C.accent)+txt("★",540,1040,130,C.bg);
+}
+function seek(time){
+ const T=Math.max(0,Math.min(DURATION-.001,time)),i=Math.min(VIDEO.scenes.length-1,Math.floor(T/LEN)),t=T-i*LEN,sc=VIDEO.scenes[i];
+ let s='<rect width="1080" height="1920" fill="'+C.bg+'"/>';
+ for(let n=0;n<34;n++)s+=circle((n*277)%1080,((n*431-T*(30+n%5*16))%1920+1920)%1920,3+n%4,C.soft,'opacity=".35"');
+ const fade=i===VIDEO.scenes.length-1?1:clamp((LEN-t)/.25);s+='<g opacity="'+fade+'"/>';
+ sc.headline.forEach((v,k)=>{let p=ease((t-k*.14)/.5);s+=txt(v,540,300+k*145+(1-p)*75,126,k?C.accent:C.text,p)});
+ s+=artwork(sc.art,t);
+ const p=ease((t-.45)/.4);s+='<rect x="65" y="1480" width="950" height="230" rx="28" fill="#030817" opacity="'+(p*.88)+'"/>';
+ sc.caption.forEach((v,k)=>s+=txt(v,540,1570+k*68,48,C.text,p));
+ s+=txt(VIDEO.brand,540,1810,42,C.soft,1);
+ s+='<rect y="1900" width="'+(1080*T/DURATION)+'" height="20" fill="'+C.accent+'"/>';
+ stage.innerHTML=s;
+}
+async function renderAudio(){
+ const rate=44100,ctx=new OfflineAudioContext(2,rate*DURATION,rate),master=ctx.createGain();
+ master.gain.setValueAtTime(.45,0);master.gain.linearRampToValueAtTime(0,DURATION);master.connect(ctx.destination);
+ function note(freq,start,len,vol,type="sine"){
+  const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(freq,start);
+  g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(vol,start+.02);g.gain.exponentialRampToValueAtTime(.001,start+len);
+  o.connect(g).connect(master);o.start(start);o.stop(start+len);
+ }
+ const chords=[[261.6,329.6,392],[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7]];
+ chords.forEach((ch,i)=>{const at=i*LEN;ch.forEach(f=>note(f,at,LEN,.045,"triangle"));for(let k=0;k<4;k++)note(110,at+k*LEN/4,.15,.12)});
+ return ctx.startRendering();
+}
+function wav(buf){
+ const n=buf.length,v=new DataView(new ArrayBuffer(44+n*4)),str=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+ str(0,"RIFF");v.setUint32(4,36+n*4,true);str(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);
+ v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,n*4,true);
+ for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++)v.setInt16(44+i*4+c*2,Math.max(-1,Math.min(1,d[i]))*32767,true)}
+ return new Blob([v],{type:"audio/wav"});
+}
+window.DURATION=DURATION;window.seek=seek;window.renderAudio=async()=>wav(await renderAudio());
+let now=0,playing=true,last=0;const clock=document.getElementById("clock"),play=document.getElementById("play");
+function tick(ts){if(playing){now=(now+(last?(ts-last)/1000:0))%DURATION;seek(now);clock.textContent=now.toFixed(1)+"s"}last=ts;requestAnimationFrame(tick)}
+play.onclick=()=>{playing=!playing;play.textContent=playing?"Pause":"Play"};
+seek(0);
+if(new URLSearchParams(location.search).has("render"))document.documentElement.classList.add("render");else requestAnimationFrame(tick);
+</script></body></html>
