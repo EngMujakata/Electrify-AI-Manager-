@@ -1,27 +1,27 @@
-name: Render HTML video
+name: Render Electrify video
 
 on:
   workflow_dispatch:
     inputs:
       template_path:
-        description: "HTML template path"
+        description: "HTML file path inside video-input/"
         required: true
-        default: "templates/job.html"
         type: string
       output_name:
         description: "Output MP4 filename"
         required: true
-        default: "output.mp4"
         type: string
-      publish_to_facebook:
-        description: "Publish directly to the connected Facebook Page (not used by the Apps Script approval flow)"
+      job_id:
+        description: "Unique Apps Script render job ID"
         required: true
-        default: false
-        type: boolean
+        type: string
 
 permissions:
   contents: read
-  actions: write
+
+concurrency:
+  group: electrify-video-${{ github.event.inputs.job_id }}
+  cancel-in-progress: false
 
 jobs:
   render:
@@ -36,49 +36,34 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install renderer dependencies
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Install FFmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
 
-      - name: Render MP4
-        run: node scripts/render.mjs "${{ inputs.template_path }}" "${{ inputs.output_name }}"
+      - name: Render HTML to MP4 and deliver to Google Drive
+        env:
+          TEMPLATE_PATH: ${{ inputs.template_path }}
+          OUTPUT_NAME: ${{ inputs.output_name }}
+          JOB_ID: ${{ inputs.job_id }}
+          APPS_SCRIPT_CALLBACK_URL: ${{ secrets.APPS_SCRIPT_CALLBACK_URL }}
+          ELECTRIFY_VIDEO_CALLBACK_SECRET: ${{ secrets.ELECTRIFY_VIDEO_CALLBACK_SECRET }}
+          FPS: "30"
+          MAX_DURATION_SECONDS: "45"
+          MAX_CALLBACK_BYTES: "18874368"
+        run: node scripts/render.mjs
 
-      - name: Upload MP4 artifact
+      - name: Upload MP4 as a backup artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: rendered-video
-          path: "${{ inputs.output_name }}"
-          if-no-files-found: error
+          name: ${{ inputs.job_id }}-${{ inputs.output_name }}
+          path: output/${{ inputs.output_name }}
+          if-no-files-found: warn
           retention-days: 7
-
-      - name: Send rendered video to review webhook (optional)
-        env:
-          VIDEO_WEBHOOK_URL: ${{ secrets.VIDEO_WEBHOOK_URL }}
-          OUTPUT_NAME: ${{ inputs.output_name }}
-        run: |
-          if [ -n "$VIDEO_WEBHOOK_URL" ]; then
-            curl --fail-with-body --retry 2 -X POST \
-              -F "video=@${OUTPUT_NAME};type=video/mp4" \
-              -F "filename=${OUTPUT_NAME}" \
-              "${VIDEO_WEBHOOK_URL}"
-          else
-            echo "VIDEO_WEBHOOK_URL not configured; skipping webhook."
-          fi
-
-      - name: Publish to Facebook Page (optional, explicit dispatch only)
-        if: ${{ inputs.publish_to_facebook == true }}
-        env:
-          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
-          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
-          FB_GRAPH_API_VERSION: ${{ secrets.FB_GRAPH_API_VERSION }}
-          OUTPUT_NAME: ${{ inputs.output_name }}
-        run: |
-          test -n "${FB_PAGE_ID}" && test -n "${FB_PAGE_ACCESS_TOKEN}" && test -n "${FB_GRAPH_API_VERSION}"
-          curl --fail-with-body -X POST \
-            -H "Authorization: Bearer ${FB_PAGE_ACCESS_TOKEN}" \
-            -F "source=@${OUTPUT_NAME};type=video/mp4" \
-            -F "description=Video created by Electrify AI Manager" \
-            "https://graph.facebook.com/${FB_GRAPH_API_VERSION}/${FB_PAGE_ID}/videos"
