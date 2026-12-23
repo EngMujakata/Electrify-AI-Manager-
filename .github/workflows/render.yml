@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   render:
@@ -54,15 +55,18 @@ jobs:
           retention-days: 7
 
       - name: Send rendered video to review webhook (optional)
-        if: ${{ env.VIDEO_WEBHOOK_URL != '' }}
         env:
           VIDEO_WEBHOOK_URL: ${{ secrets.VIDEO_WEBHOOK_URL }}
           OUTPUT_NAME: ${{ inputs.output_name }}
         run: |
-          curl --fail-with-body --retry 2 -X POST \
-            -F "video=@${OUTPUT_NAME};type=video/mp4" \
-            -F "filename=${OUTPUT_NAME}" \
-            "${VIDEO_WEBHOOK_URL}"
+          if [ -n "$VIDEO_WEBHOOK_URL" ]; then
+            curl --fail-with-body --retry 2 -X POST \
+              -F "video=@${OUTPUT_NAME};type=video/mp4" \
+              -F "filename=${OUTPUT_NAME}" \
+              "${VIDEO_WEBHOOK_URL}"
+          else
+            echo "VIDEO_WEBHOOK_URL not configured; skipping webhook."
+          fi
 
       - name: Publish to Facebook Page (optional, explicit dispatch only)
         if: ${{ inputs.publish_to_facebook == true }}
