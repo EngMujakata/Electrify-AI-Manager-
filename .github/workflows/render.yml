@@ -54,7 +54,7 @@ jobs:
           retention-days: 7
 
       - name: Send rendered video to review webhook (optional)
-        if: ${{ secrets.VIDEO_WEBHOOK_URL != '' }}
+        if: ${{ env.VIDEO_WEBHOOK_URL != '' }}
         env:
           VIDEO_WEBHOOK_URL: ${{ secrets.VIDEO_WEBHOOK_URL }}
           OUTPUT_NAME: ${{ inputs.output_name }}
