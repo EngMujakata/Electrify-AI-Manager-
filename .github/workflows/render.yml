@@ -1,0 +1,79 @@
+name: Render HTML video
+
+on:
+  workflow_dispatch:
+    inputs:
+      template_path:
+        description: "HTML template path"
+        required: true
+        default: "templates/job.html"
+        type: string
+      output_name:
+        description: "Output MP4 filename"
+        required: true
+        default: "output.mp4"
+        type: string
+      publish_to_facebook:
+        description: "Publish directly to the connected Facebook Page (not used by the Apps Script approval flow)"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Render MP4
+        run: node scripts/render.mjs "${{ inputs.template_path }}" "${{ inputs.output_name }}"
+
+      - name: Upload MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-video
+          path: "${{ inputs.output_name }}"
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Send rendered video to review webhook (optional)
+        if: ${{ secrets.VIDEO_WEBHOOK_URL != '' }}
+        env:
+          VIDEO_WEBHOOK_URL: ${{ secrets.VIDEO_WEBHOOK_URL }}
+          OUTPUT_NAME: ${{ inputs.output_name }}
+        run: |
+          curl --fail-with-body --retry 2 -X POST \
+            -F "video=@${OUTPUT_NAME};type=video/mp4" \
+            -F "filename=${OUTPUT_NAME}" \
+            "${VIDEO_WEBHOOK_URL}"
+
+      - name: Publish to Facebook Page (optional, explicit dispatch only)
+        if: ${{ inputs.publish_to_facebook == true }}
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          FB_GRAPH_API_VERSION: ${{ secrets.FB_GRAPH_API_VERSION }}
+          OUTPUT_NAME: ${{ inputs.output_name }}
+        run: |
+          test -n "${FB_PAGE_ID}" && test -n "${FB_PAGE_ACCESS_TOKEN}" && test -n "${FB_GRAPH_API_VERSION}"
+          curl --fail-with-body -X POST \
+            -F "source=@${OUTPUT_NAME};type=video/mp4" \
+            -F "description=Video created by Electrify AI Manager" \
+            "https://graph.facebook.com/${FB_GRAPH_API_VERSION}/${FB_PAGE_ID}/videos?access_token=${FB_PAGE_ACCESS_TOKEN}"
