@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spark POS Christmas Promotion - Electrify Technologies</title>
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body { background: #070b24; min-height: 100vh; display: flex; flex-direction: column;
+         align-items: center; justify-content: center; gap: 12px; font-family: 'Trebuchet MS', Arial, sans-serif; }
+  #stage { width: min(94vw, calc((100vh - 80px) * 9 / 16)); aspect-ratio: 9 / 16; display: block; }
+  #controls { flex-wrap: wrap; justify-content: center; display: flex; gap: 10px; align-items: center; color: #fff; }
+  button { padding: 8px 16px; border: 0; border-radius: 6px; background: #ffd23f; font-weight: bold; cursor: pointer; }
+  .render #controls { display: none; }
+  .render body { display: block; }
+  .render #stage { width: 1080px; height: 1920px; }
+</style>
+</head>
+<body>
+<svg id="stage" viewBox="0 0 1080 1920" font-family="'Trebuchet MS', Arial, sans-serif"></svg>
+<div id="controls">
+  <button id="sound">Turn sound on</button>
+  <button id="play">Pause</button>
+  <button id="wav">Download audio</button>
+  <input id="bar" type="range" min="0" max="10" step="0.01" value="0" aria-label="Video position">
+  <span id="clock">0.0s</span>
+</div>
+
+<script>
+const VIDEO = {
+  colors: { bg: "#0c1445", text: "#ffffff", accent: "#ffd23f", soft: "#38bdf8", festiveRed: "#ef4444", festiveGreen: "#22c55e" },
+  brand: "Electrify Technologies | www.electrify.co.zw",
+  scenes: [
+    { headline: ["SPARK POS", "PROMOTION"], caption: ["Festive Christmas Special", "Streamline sales & stock"], art: "pos" },
+    { headline: ["SALES &", "ACCOUNTING"], caption: ["Fully ZIMRA fiscalisation", "compliant and ready"], art: "accounting" },
+    { headline: ["OFFLINE MODE", "WITH CLOUD SYNC"], caption: ["Keep serving customers", "when internet drops"], art: "offline" },
+    { headline: ["$50 INSTALLATION", "+ 1 WEEK FREE"], caption: ["Call +263 719 618 527", "admin@electrify.co.zw"], art: "offer" }
+  ]
+};
+
+const DURATION = 10, LEN = DURATION / VIDEO.scenes.length, C = VIDEO.colors;
+const stage = document.getElementById("stage");
+const clamp = x => Math.max(0, Math.min(1, x));
+const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+function text(str, x, y, size, color, opacity, weight = "bold") {
+  return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${color}" opacity="${opacity}" text-anchor="middle">${esc(str)}</text>`;
+}
+const circle = (x, y, r, fill, extra = "") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${extra}/>`;
+const line = (x1, y1, x2, y2, color, w, extra = "") =>
+  `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`;
+
+const ART = {
+  pos(t) {
+    let s = "";
+    // Festive lights or ornaments
+    for(let i=0; i<5; i++) {
+      const cx = 200 + i * 170;
+      const cy = 850 + Math.sin(t * 3 + i) * 15;
+      s += circle(cx, cy, 25, i % 2 === 0 ? C.festiveRed : C.festiveGreen, `opacity="${0.8 + 0.2 * Math.sin(t*5 + i)}"`);
+      s += line(cx, 825, cx, 850, C.soft, 4);
+    }
+    // POS terminal screen illustration
+    const p = ease(t / 0.6);
+    s += `<rect x="290" y="920" width="500" height="340" rx="30" fill="${C.soft}" opacity="${p}"/>`;
+    s += `<rect x="330" y="960" width="420" height="220" rx="15" fill="#070b24" opacity="${p}"/>`;
+    s += `<text x="540" y="1040" font-size="36" fill="${C.accent}" font-weight="bold" text-anchor="middle" opacity="${p}">SPARK POS</text>`;
+    s += `<text x="540" y="1100" font-size="28" fill="${C.text}" text-anchor="middle" opacity="${p}">Sale: $150.00</text>`;
+    s += `<rect x="440" y="1280" width="200" height="40" rx="10" fill="${C.accent}" opacity="${p}"/>`;
+    return s;
+  },
+  accounting(t) {
+    let s = "";
+    const p = ease(t / 0.6);
+    // Ledger / growth bars
+    [200, 320, 440, 560].forEach((h, i) => {
+      const barH = h * p;
+      s += `<rect x="${240 + i * 150}" y="${1200 - barH}" width="110" height="${barH}" rx="16" fill="${i === 3 ? C.accent : C.soft}" opacity="0.9"/>`;
+    });
+    s += `<text x="540" y="880" font-size="42" fill="${C.festiveGreen}" font-weight="bold" text-anchor="middle" opacity="${p}">✔ ZIMRA Compliant</text>`;
+    return s;
+  },
+  offline(t) {
+    let s = "";
+    const p = ease(t / 0.6);
+    // Cloud icon representation
+    s += `<path d="M 440 1060 C 420 1060 400 1040 400 1020 C 400 1000 420 980 440 980 C 450 950 480 930 520 930 C 560 930 590 950 600 980 C 630 980 650 1000 650 1020 C 650 1040 630 1060 610 1060 Z" fill="${C.soft}" opacity="${p}"/>`;
+    s += `<text x="540" y="1160" font-size="38" fill="${C.accent}" font-weight="bold" text-anchor="middle" opacity="${p}">Offline Mode Active</text>`;
+    s += `<text x="540" y="1220" font-size="28" fill="${C.text}" text-anchor="middle" opacity="${p}">Auto Cloud Sync Enabled</text>`;
+    return s;
+  },
+  offer(t) {
+    let s = "";
+    const p = ease(t / 0.6);
+    // Gift box / Christmas Special badge
+    s += `<rect x="240" y="900" width="600" height="320" rx="35" fill="${C.festiveRed}" opacity="${p}"/>`;
+    s += `<text x="540" y="980" font-size="52" fill="${C.accent}" font-weight="bold" text-anchor="middle" opacity="${p}">CHRISTMAS DEAL</text>`;
+    s += `<text x="540" y="1060" font-size="42" fill="${C.text}" font-weight="bold" text-anchor="middle" opacity="${p}">$50 INSTALLATION</text>`;
+    s += `<text x="540" y="1130" font-size="34" fill="${C.text}" text-anchor="middle" opacity="${p}">+ 1 WEEK FREE TRIAL</text>`;
+    return s;
+  }
+};
+
+function seek(time) {
+  const T = Math.max(0, Math.min(DURATION - 0.001, time));
+  const i = Math.floor(T / LEN), t = T - i * LEN, sc = VIDEO.scenes[i];
+  const out = i === VIDEO.scenes.length - 1 ? 1 : clamp((LEN - t) / 0.25);
+  let s = `<rect width="1080" height="1920" fill="${C.bg}"/>`;
+  
+  // Festive background sparkles
+  for (let n = 0; n < 35; n++) {
+    s += circle((n * 311) % 1080, ((n * 491 - T * (25 + n % 4 * 15)) % 1920 + 1920) % 1920, 2 + n % 3, C.accent, `opacity="${0.25 + 0.2 * Math.sin(T + n)}"`);
+  }
+  
+  s += `<g opacity="${out}">`;
+  sc.headline.forEach((l, k) => {
+    const p = ease((t - k * 0.15) / 0.5);
+    s += text(l, 540, 280 + k * 140 + (1 - p) * 80, 120, k ? C.accent : C.text, p);
+  });
+  
+  s += ART[sc.art](t);
+  
+  const c = ease((t - 0.5) / 0.4);
+  s += `<rect x="70" y="1470" width="940" height="220" rx="28" fill="#070b24" opacity="${c * 0.9}"/>`;
+  sc.caption.forEach((l, k) => s += text(l, 540, 1555 + k * 72, 48, C.text, c, k === 0 ? "bold" : "normal"));
+  s += `</g>` + text(VIDEO.brand, 540, 1820, 36, C.soft, 1, "normal");
+  s += `<rect y="1900" width="${1080 * T / DURATION}" height="20" fill="${C.accent}"/>`;
+  stage.innerHTML = s;
+}
+
+async function renderAudio() {
+  const rate = 44100, ac = new OfflineAudioContext(2, rate * DURATION, rate);
+  const master = ac.createGain();
+  master.gain.setValueAtTime(0.8, 0);
+  master.gain.setValueAtTime(0.8, DURATION - 0.6);
+  master.gain.linearRampToValueAtTime(0, DURATION);
+  master.connect(ac.destination);
+  function note(freq, start, len, vol, type = "sine", endFreq = freq) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, start);
+    o.frequency.exponentialRampToValueAtTime(endFreq, start + len);
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, start + len);
+    o.connect(g).connect(master);
+    o.start(start); o.stop(start + len);
+  }
+  const chords = [[261.6,329.6,392], [220,261.6,329.6], [174.6,220,261.6], [196,246.9,293.7]];
+  chords.forEach((ch, i) => {
+    const at = i * LEN;
+    ch.forEach(f => note(f, at, LEN, 0.07, "triangle"));
+    note(ch[0] / 2, at, 1.2, 0.18);
+    for (let k = 0; k < 8; k++) note(ch[k % 3] * 2, at + k * LEN / 8, 0.25, 0.08);
+    for (let k = 0; k < 4; k++) note(130, at + k * LEN / 4, 0.18, 0.35, "sine", 45);
+    note(300, at, 0.35, 0.08, "sine", 1400);
+  });
+  [523.3, 659.3, 784, 1046.5].forEach((f, k) => note(f, 8.6 + k * 0.12, 1.2, 0.1));
+  return ac.startRendering();
+}
+
+function toWav(buf) {
+  const n = buf.length, v = new DataView(new ArrayBuffer(44 + n * 4));
+  const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); str(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * 4, true);
+  v.setUint16(32, 4, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 4, true);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 4 + ch * 2, Math.max(-1, Math.min(1, d[i])) * 32767, true);
+  }
+  return new Blob([v], { type: "audio/wav" });
+}
+
+window.renderAudio = async () => toWav(await renderAudio());
+window.DURATION = DURATION;
+window.seek = seek;
+
+const btn = document.getElementById("play"), bar = document.getElementById("bar"), clock = document.getElementById("clock");
+let now = 0, last = null, playing = true;
+
+function show() { seek(now); bar.value = now; clock.textContent = now.toFixed(1) + "s"; }
+let actx = null, buffer = null, source = null, startedAt = 0;
+
+function stopSound() { if (source) { source.stop(); source = null; } }
+function startSound() {
+  stopSound();
+  if (!buffer || !playing) return;
+  source = actx.createBufferSource();
+  source.buffer = buffer; source.loop = true;
+  source.connect(actx.destination);
+  source.start(0, now);
+  startedAt = actx.currentTime - now;
+}
+function tick(ts) {
+  if (playing) {
+    if (source) now = Math.max(0, actx.currentTime - startedAt) % DURATION;
+    else if (last !== null) now = (now + (ts - last) / 1000) % DURATION;
+    show();
+  }
+  last = ts;
+  requestAnimationFrame(tick);
+}
+const soundBtn = document.getElementById("sound");
+soundBtn.onclick = async () => {
+  if (source) { stopSound(); buffer = null; soundBtn.textContent = "Turn sound on"; return; }
+  actx = actx || new AudioContext();
+  await actx.resume();
+  buffer = await renderAudio();
+  now = 0; playing = true; btn.textContent = "Pause"; soundBtn.textContent = "Turn sound off";
+  startSound();
+};
+btn.onclick = () => {
+  playing = !playing; btn.textContent = playing ? "Pause" : "Play";
+  playing ? startSound() : stopSound();
+};
+bar.oninput = () => { playing = false; stopSound(); btn.textContent = "Play"; now = +bar.value; show(); };
+document.getElementById("wav").onclick = async () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await window.renderAudio());
+  a.download = "soundtrack.wav";
+  a.click();
+};
+
+show();
+if (new URLSearchParams(location.search).has("render")) {
+  document.documentElement.classList.add("render");
+} else {
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
