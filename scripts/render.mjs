@@ -1,13 +1,16 @@
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
-import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
 const [templatePath, outputName = "output.mp4"] = process.argv.slice(2);
 if (!templatePath) throw new Error("Usage: node scripts/render.mjs <template.html> [output.mp4]");
 const root = process.cwd();
+const templatesRoot = path.resolve(root, "templates") + path.sep;
 const htmlPath = path.resolve(root, templatePath);
+if (!htmlPath.startsWith(templatesRoot)) throw new Error("template_path must point inside templates/");
+if (!/^[A-Za-z0-9._-]+\\.mp4$/i.test(outputName)) throw new Error("output_name must be a simple .mp4 filename");
 const outputPath = path.resolve(root, outputName);
 const tempDir = path.join(root, ".render-tmp");
 await rm(tempDir, { recursive: true, force: true });
