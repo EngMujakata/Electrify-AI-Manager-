@@ -10,7 +10,7 @@ const root = process.cwd();
 const templatesRoot = path.resolve(root, "templates") + path.sep;
 const htmlPath = path.resolve(root, templatePath);
 if (!htmlPath.startsWith(templatesRoot)) throw new Error("template_path must point inside templates/");
-if (!/^[A-Za-z0-9._-]+\\.mp4$/i.test(outputName)) throw new Error("output_name must be a simple .mp4 filename");
+if (!/^[A-Za-z0-9._-]+\.mp4$/i.test(outputName)) throw new Error("output_name must be a simple .mp4 filename");
 const outputPath = path.resolve(root, outputName);
 const tempDir = path.join(root, ".render-tmp");
 await rm(tempDir, { recursive: true, force: true });
