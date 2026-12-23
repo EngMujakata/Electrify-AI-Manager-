@@ -78,6 +78,7 @@ jobs:
         run: |
           test -n "${FB_PAGE_ID}" && test -n "${FB_PAGE_ACCESS_TOKEN}" && test -n "${FB_GRAPH_API_VERSION}"
           curl --fail-with-body -X POST \
+            -H "Authorization: Bearer ${FB_PAGE_ACCESS_TOKEN}" \
             -F "source=@${OUTPUT_NAME};type=video/mp4" \
             -F "description=Video created by Electrify AI Manager" \
-            "https://graph.facebook.com/${FB_GRAPH_API_VERSION}/${FB_PAGE_ID}/videos?access_token=${FB_PAGE_ACCESS_TOKEN}"
+            "https://graph.facebook.com/${FB_GRAPH_API_VERSION}/${FB_PAGE_ID}/videos"
